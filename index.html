@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1C1E22">
+<title>Roller Temp Log</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-title">
+    <span class="topbar-mark">●</span>
+    <h1>Roller&nbsp;Temp&nbsp;Log</h1>
+  </div>
+  <span id="statusPill" class="status-pill">offline-ready</span>
+</header>
+
+<main>
+  <form id="entryForm" class="card">
+    <div class="field-row">
+      <label class="field">
+        <span class="field-label">Conveyor</span>
+        <div class="segmented" data-group="conveyor">
+          <button type="button" class="seg-btn" data-value="CV18">CV18</button>
+          <button type="button" class="seg-btn" data-value="CV19">CV19</button>
+        </div>
+      </label>
+    </div>
+
+    <div class="field-row two-col">
+      <label class="field">
+        <span class="field-label">Frame</span>
+        <div class="stepper">
+          <button type="button" class="step-btn" id="frameDown" aria-label="Decrease frame">−</button>
+          <input type="number" id="frameInput" inputmode="numeric" min="1" max="100" placeholder="0001">
+          <button type="button" class="step-btn" id="frameUp" aria-label="Increase frame">+</button>
+        </div>
+      </label>
+
+      <label class="field">
+        <span class="field-label">Position</span>
+        <div class="segmented" data-group="position">
+          <button type="button" class="seg-btn" data-value="A">A</button>
+          <button type="button" class="seg-btn" data-value="B">B</button>
+          <button type="button" class="seg-btn" data-value="C">C</button>
+        </div>
+      </label>
+    </div>
+
+    <div class="section-divider">
+      <span>Temperature &mdash; &deg;C</span>
+    </div>
+
+    <div class="field-row three-col">
+      <label class="field">
+        <span class="field-label">Edge</span>
+        <input type="number" step="0.1" inputmode="decimal" id="tempEdge" class="temp-input" placeholder="&mdash;">
+      </label>
+      <label class="field">
+        <span class="field-label">Mantle</span>
+        <input type="number" step="0.1" inputmode="decimal" id="tempMantle" class="temp-input" placeholder="&mdash;">
+      </label>
+      <label class="field">
+        <span class="field-label">Environment</span>
+        <input type="number" step="0.1" inputmode="decimal" id="tempEnv" class="temp-input" placeholder="&mdash;">
+      </label>
+    </div>
+
+    <div class="field-row">
+      <label class="field">
+        <span class="field-label">Comment</span>
+        <textarea id="comment" rows="2" placeholder="Optional note"></textarea>
+      </label>
+    </div>
+
+    <div class="field-row two-col">
+      <label class="field">
+        <span class="field-label">Picture</span>
+        <input type="file" id="photoInput" accept="image/*" capture="environment">
+      </label>
+      <div class="field photo-preview-wrap">
+        <img id="photoPreview" class="photo-preview" alt="" hidden>
+        <button type="button" id="clearPhoto" class="link-btn" hidden>Remove photo</button>
+      </div>
+    </div>
+
+    <button type="submit" class="save-btn">Save measurement</button>
+  </form>
+
+  <section class="list-section">
+    <div class="list-header">
+      <h2>Logged measurements <span id="countBadge" class="count-badge">0</span></h2>
+      <button type="button" id="exportBtn" class="export-btn">Export JSON</button>
+    </div>
+    <div id="entryList" class="entry-list">
+      <p class="empty-state">No measurements yet. Fill the form above and save one.</p>
+    </div>
+  </section>
+</main>
+
+<div id="toast" class="toast" hidden></div>
+
+<script src="app.js"></script>
+</body>
+</html>
