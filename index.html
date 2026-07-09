@@ -9,6 +9,15 @@
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="stylesheet" href="styles.css">
+<script>
+  // Runs before first paint so the saved theme doesn't flash the wrong colours.
+  (() => {
+    let saved = null;
+    try { saved = localStorage.getItem('roller-temp-theme'); } catch (e) { /* storage blocked */ }
+    const light = saved ? saved === 'light' : matchMedia('(prefers-color-scheme: light)').matches;
+    document.documentElement.dataset.theme = light ? 'light' : 'dark';
+  })();
+</script>
 </head>
 <body>
 
@@ -17,7 +26,12 @@
     <span class="topbar-mark">●</span>
     <h1>Roller&nbsp;Temp&nbsp;Log</h1>
   </div>
-  <span id="statusPill" class="status-pill">offline-ready</span>
+  <div class="topbar-actions">
+    <span id="statusPill" class="status-pill">offline-ready</span>
+    <button type="button" id="themeToggle" class="icon-btn" aria-label="Switch to light mode">
+      <span id="themeIcon" aria-hidden="true">☀</span>
+    </button>
+  </div>
 </header>
 
 <main>
@@ -37,7 +51,9 @@
         <span class="field-label">Frame</span>
         <div class="stepper">
           <button type="button" class="step-btn" id="frameDown" aria-label="Decrease frame">−</button>
-          <input type="number" id="frameInput" inputmode="numeric" min="1" max="100" placeholder="0001">
+          <!-- type=text, not number: a number input strips the leading zeros from "0001". -->
+          <input type="text" id="frameInput" inputmode="numeric" pattern="[0-9]*" maxlength="4"
+                 autocomplete="off" aria-label="Frame number, 1 to 100" placeholder="0001">
           <button type="button" class="step-btn" id="frameUp" aria-label="Increase frame">+</button>
         </div>
       </label>
@@ -79,10 +95,15 @@
     </div>
 
     <div class="field-row two-col">
-      <label class="field">
+      <div class="field">
         <span class="field-label">Picture</span>
-        <input type="file" id="photoInput" accept="image/*" capture="environment">
-      </label>
+        <!-- Input stays focusable (clipped, not display:none) so it remains keyboard-reachable. -->
+        <input type="file" id="photoInput" accept="image/*" capture="environment" class="visually-hidden">
+        <label for="photoInput" class="file-btn">
+          <span class="file-btn-icon" aria-hidden="true">＋</span>
+          <span id="photoBtnText">Add photo</span>
+        </label>
+      </div>
       <div class="field photo-preview-wrap">
         <img id="photoPreview" class="photo-preview" alt="" hidden>
         <button type="button" id="clearPhoto" class="link-btn" hidden>Remove photo</button>
@@ -95,7 +116,10 @@
   <section class="list-section">
     <div class="list-header">
       <h2>Logged measurements <span id="countBadge" class="count-badge">0</span></h2>
-      <button type="button" id="exportBtn" class="export-btn">Export JSON</button>
+      <div class="export-actions">
+        <button type="button" id="exportBtn" class="export-btn" aria-label="Export as JSON">JSON</button>
+        <button type="button" id="exportCsvBtn" class="export-btn" aria-label="Export as CSV">CSV</button>
+      </div>
     </div>
     <div id="entryList" class="entry-list">
       <p class="empty-state">No measurements yet. Fill the form above and save one.</p>

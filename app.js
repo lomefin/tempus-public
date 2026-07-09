@@ -67,13 +67,41 @@
     comment: document.getElementById('comment'),
     photoInput: document.getElementById('photoInput'),
     photoPreview: document.getElementById('photoPreview'),
+    photoBtnText: document.getElementById('photoBtnText'),
     clearPhoto: document.getElementById('clearPhoto'),
     entryList: document.getElementById('entryList'),
     countBadge: document.getElementById('countBadge'),
     exportBtn: document.getElementById('exportBtn'),
+    exportCsvBtn: document.getElementById('exportCsvBtn'),
     toast: document.getElementById('toast'),
     statusPill: document.getElementById('statusPill'),
+    themeToggle: document.getElementById('themeToggle'),
+    themeIcon: document.getElementById('themeIcon'),
+    themeColor: document.querySelector('meta[name="theme-color"]'),
   };
+
+  /* ---------- Theme ---------- */
+
+  const THEME_KEY = 'roller-temp-theme';
+  const THEME_BG = { dark: '#1C1E22', light: '#FFFFFF' };
+
+  function applyTheme(theme) {
+    document.documentElement.dataset.theme = theme;
+    els.themeIcon.textContent = theme === 'dark' ? '☀' : '☾';
+    els.themeToggle.setAttribute(
+      'aria-label',
+      theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'
+    );
+    if (els.themeColor) els.themeColor.setAttribute('content', THEME_BG[theme]);
+  }
+
+  els.themeToggle.addEventListener('click', () => {
+    const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+    try { localStorage.setItem(THEME_KEY, next); } catch (e) { /* storage blocked */ }
+    applyTheme(next);
+  });
+
+  applyTheme(document.documentElement.dataset.theme === 'light' ? 'light' : 'dark');
 
   /* Segmented controls */
   document.querySelectorAll('.segmented').forEach((group) => {
@@ -92,14 +120,20 @@
     if (Number.isNaN(n)) return null;
     return Math.min(100, Math.max(1, n));
   }
-  els.frameUp.addEventListener('click', () => {
-    const cur = clampFrame(parseInt(els.frameInput.value, 10)) || 0;
-    els.frameInput.value = clampFrame(cur + 1);
+  function currentFrame() {
+    return clampFrame(parseInt(els.frameInput.value, 10));
+  }
+  function setFrame(n) {
+    els.frameInput.value = n === null ? '' : pad4(clampFrame(n));
+  }
+  els.frameUp.addEventListener('click', () => setFrame((currentFrame() ?? 0) + 1));
+  els.frameDown.addEventListener('click', () => setFrame((currentFrame() ?? 2) - 1));
+
+  els.frameInput.addEventListener('input', () => {
+    const digits = els.frameInput.value.replace(/\D/g, '');
+    if (digits !== els.frameInput.value) els.frameInput.value = digits;
   });
-  els.frameDown.addEventListener('click', () => {
-    const cur = clampFrame(parseInt(els.frameInput.value, 10)) || 2;
-    els.frameInput.value = clampFrame(cur - 1);
-  });
+  els.frameInput.addEventListener('blur', () => setFrame(currentFrame()));
 
   /* Photo handling */
   els.photoInput.addEventListener('change', () => {
@@ -111,15 +145,20 @@
       els.photoPreview.src = state.photoDataUrl;
       els.photoPreview.hidden = false;
       els.clearPhoto.hidden = false;
+      els.photoBtnText.textContent = 'Change photo';
     };
     reader.readAsDataURL(file);
   });
-  els.clearPhoto.addEventListener('click', () => {
+
+  function clearPhoto() {
     state.photoDataUrl = null;
     els.photoInput.value = '';
+    els.photoPreview.removeAttribute('src');
     els.photoPreview.hidden = true;
     els.clearPhoto.hidden = true;
-  });
+    els.photoBtnText.textContent = 'Add photo';
+  }
+  els.clearPhoto.addEventListener('click', clearPhoto);
 
   /* Toast */
   let toastTimer;
@@ -214,35 +253,85 @@
     }
   });
 
+  /* Conveyor and frame survive a save: an operator works one frame at a time, logging A, B,
+     then C. Everything measurement-specific is cleared. */
   function resetForm() {
-    els.form.reset();
-    document.querySelectorAll('.seg-btn.active').forEach((b) => b.classList.remove('active'));
-    state.conveyor = null;
+    els.tempEdge.value = '';
+    els.tempMantle.value = '';
+    els.tempEnv.value = '';
+    els.comment.value = '';
+
     state.position = null;
-    state.photoDataUrl = null;
-    els.photoPreview.hidden = true;
-    els.clearPhoto.hidden = true;
+    document
+      .querySelectorAll('.segmented[data-group="position"] .seg-btn.active')
+      .forEach((b) => b.classList.remove('active'));
+
+    clearPhoto();
   }
 
   /* Export */
-  els.exportBtn.addEventListener('click', async () => {
+
+  function downloadBlob(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  }
+
+  function fileStamp() {
+    return new Date().toISOString().replace(/[:.]/g, '-');
+  }
+
+  const CSV_COLUMNS = [
+    'id', 'conveyor', 'frame', 'position', 'timestamp',
+    'edgeTemp', 'mantleTemp', 'envTemp', 'comment', 'hasPhoto',
+  ];
+
+  function csvCell(value) {
+    if (value === null || value === undefined) return '';
+    const s = String(value);
+    return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  }
+
+  // Photos are omitted: a base64 data URL blows past the ~32k character cell limit in Excel.
+  // Use the JSON export when the images matter.
+  function toCsv(items) {
+    const rows = items.map((item) => {
+      const row = { ...item, hasPhoto: item.photo ? 'yes' : 'no' };
+      return CSV_COLUMNS.map((col) => csvCell(row[col])).join(',');
+    });
+    return [CSV_COLUMNS.join(','), ...rows].join('\r\n');
+  }
+
+  async function exportRecords(build) {
     const items = await getAllMeasurements();
     if (!items.length) {
       showToast('Nothing to export yet', null);
       return;
     }
-    const blob = new Blob([JSON.stringify(items, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-    a.href = url;
-    a.download = `roller-temp-export-${stamp}.json`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
+    const { blob, ext } = build(items);
+    downloadBlob(blob, `roller-temp-export-${fileStamp()}.${ext}`);
     showToast(`Exported ${items.length} record(s)`, 'success');
-  });
+  }
+
+  els.exportBtn.addEventListener('click', () =>
+    exportRecords((items) => ({
+      blob: new Blob([JSON.stringify(items, null, 2)], { type: 'application/json' }),
+      ext: 'json',
+    }))
+  );
+
+  els.exportCsvBtn.addEventListener('click', () =>
+    exportRecords((items) => ({
+      // Leading BOM so Excel reads the file as UTF-8 rather than mangling accents and °.
+      blob: new Blob(['\uFEFF' + toCsv(items)], { type: 'text/csv;charset=utf-8;' }),
+      ext: 'csv',
+    }))
+  );
 
   /* Online/offline status pill */
   function updateStatus() {

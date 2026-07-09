@@ -1,4 +1,5 @@
-const CACHE_NAME = 'roller-temp-v1';
+// Bump this whenever a shell asset changes, otherwise returning devices keep the old copy.
+const CACHE_NAME = 'roller-temp-v2';
 const APP_SHELL = [
   './',
   './index.html',
@@ -25,19 +26,33 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
-// Cache-first for app shell, network fallback to cache for everything same-origin
+// Stale-while-revalidate: paint instantly from cache (and work offline), but always
+// refresh the copy in the background so the next load picks up a new deploy.
 self.addEventListener('fetch', (event) => {
-  if (event.request.method !== 'GET') return;
+  const { request } = event;
+  if (request.method !== 'GET') return;
+
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin) return;
+
   event.respondWith(
-    caches.match(event.request).then((cached) => {
-      if (cached) return cached;
-      return fetch(event.request)
+    caches.open(CACHE_NAME).then(async (cache) => {
+      const cached = await cache.match(request);
+
+      const network = fetch(request)
         .then((response) => {
-          const copy = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+          if (response && response.ok) cache.put(request, response.clone());
           return response;
         })
-        .catch(() => caches.match('./index.html'));
+        .catch(() => null);
+
+      if (cached) return cached;
+
+      const fresh = await network;
+      if (fresh) return fresh;
+
+      // Offline and never cached: fall back to the shell so navigations still render.
+      return (await cache.match('./index.html')) || Response.error();
     })
   );
 });

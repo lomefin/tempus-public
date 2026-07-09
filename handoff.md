@@ -40,19 +40,23 @@ photo        base64 data URL | null
 ## How it works
 - **Offline-first:** all reads/writes go to IndexedDB in the browser — no network calls needed for core function.
 - **Service worker:** caches HTML/CSS/JS/manifest/icons on install, so the app loads with no connection after the first visit.
-- **Export:** reads every record from IndexedDB, serializes to JSON, triggers a browser download (`roller-temp-export-<timestamp>.json`).
+- **Export:** reads every record from IndexedDB and triggers a browser download (`roller-temp-export-<timestamp>.json` / `.csv`). JSON carries every field including photos; CSV omits the photo and carries a `hasPhoto` column instead, because a base64 data URL overflows a spreadsheet cell.
 - **Photos:** stored inline as base64 inside IndexedDB (not a separate file store).
+- **Save keeps context:** conveyor and frame stay selected after a save; position, temperatures, comment and photo reset. Logging A→B→C on one frame needs no re-entry.
+- **Theme:** dark by default, with a high-contrast daylight theme for outdoor sun. Toggle in the header, remembered in `localStorage`, falling back to the OS setting.
 
 ## Deployment status
-**Not yet hosted.** The app must be served over HTTPS (or localhost) for the service worker and install prompt to work — it will not function correctly opened directly as a local file (`file://`).
+**Hosted on GitHub Pages:** https://lomefin.github.io/tempus-public/
 
-Planned path: **GitHub Pages**
-1. Create a GitHub repo, upload all files from the delivered zip (keep the `icons/` folder).
-2. Settings → Pages → Deploy from branch `main`, folder `/root`.
-3. Site goes live at `https://<username>.github.io/<repo-name>/`.
-4. `manifest.json` uses relative paths (`./`), so it works regardless of the repo's subpath.
+Served from branch `main`, root folder; any push to `main` republishes. All asset paths are
+relative, so the app works from the `/tempus-public/` subpath. A `.nojekyll` file keeps Pages
+from running the files through Jekyll.
 
-Repo creation was requested on Claude's behalf but requires a GitHub connector opt-in that hasn't been completed yet — this is the next open step, either via connector authorization or manual upload.
+The app must be served over HTTPS (or localhost) for the service worker and install prompt to
+work — it will not function correctly opened directly as a local file (`file://`).
+
+⚠️ **Bump `CACHE_NAME` in `sw.js` whenever a shell asset changes.** The service worker serves
+cached assets first; without a new cache name, devices that already visited keep the old copy.
 
 ## Known limitations / things to watch
 - Photos stored as base64 will grow the IndexedDB size — fine for normal use, but heavy for large volumes of photographed entries.
